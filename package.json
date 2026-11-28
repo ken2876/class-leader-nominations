@@ -1,0 +1,10 @@
+{
+  "name": "class-leader-nominations",
+  "version": "1.0.0",
+  "description": "Class leader nomination system with separate admin and member frontends",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "dependencies": { "better-sqlite3": "^11.5.0", "express": "^4.21.1" }
+}
