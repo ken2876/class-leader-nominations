@@ -63,7 +63,7 @@ const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next
 });
 
 async function initDb() {
-  await pool.query(\`
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS class_year (year INTEGER PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS member (
       id SERIAL PRIMARY KEY, full_name TEXT NOT NULL, phone TEXT NOT NULL UNIQUE,
@@ -89,7 +89,7 @@ async function initDb() {
       nomination_id INTEGER NOT NULL REFERENCES nomination(id) ON DELETE CASCADE,
       confirmed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
-  \`);
+  `);
   for (let y = Y1; y <= Y2; y++) await pool.query('INSERT INTO class_year(year) VALUES ($1) ON CONFLICT DO NOTHING', [y]);
 }
 
@@ -156,10 +156,10 @@ app.get('/api/classmates', memberAuth, activeOnly, asyncRoute(async (req, res) =
 app.get('/api/board', memberAuth, activeOnly, asyncRoute(async (req, res) => {
   const y = req.member.class_year;
   const [noms, mine, leader] = await Promise.all([
-    pool.query(\`SELECT n.id, m.full_name AS nominee, b.full_name AS nominated_by,
+    pool.query(`SELECT n.id, m.full_name AS nominee, b.full_name AS nominated_by,
       (SELECT COUNT(*)::int FROM vote v WHERE v.nomination_id = n.id) AS votes
       FROM nomination n JOIN member m ON m.id = n.nominee_id JOIN member b ON b.id = n.nominated_by
-      WHERE n.class_year = $1 ORDER BY votes DESC, n.id\`, [y]),
+      WHERE n.class_year = $1 ORDER BY votes DESC, n.id`, [y]),
     pool.query('SELECT nomination_id FROM vote WHERE member_id = $1 AND class_year = $2', [req.member.id, y]),
     pool.query('SELECT m.full_name FROM leader l JOIN nomination n ON n.id = l.nomination_id JOIN member m ON m.id = n.nominee_id WHERE l.class_year = $1', [y])
   ]);
@@ -208,10 +208,10 @@ app.get('/api/admin/summary', adminAuth, asyncRoute(async (q, res) => {
       pool.query("SELECT COUNT(*)::int AS c FROM member WHERE class_year = $1 AND status = 'active'", [y]),
       pool.query("SELECT COUNT(*)::int AS c FROM member WHERE class_year = $1 AND status = 'pending'", [y]),
       pool.query('SELECT nomination_id FROM leader WHERE class_year = $1', [y]),
-      pool.query(\`SELECT n.id, m.full_name AS nominee, b.full_name AS nominated_by,
+      pool.query(`SELECT n.id, m.full_name AS nominee, b.full_name AS nominated_by,
         (SELECT COUNT(*)::int FROM vote v WHERE v.nomination_id = n.id) AS votes
         FROM nomination n JOIN member m ON m.id = n.nominee_id JOIN member b ON b.id = n.nominated_by
-        WHERE n.class_year = $1 ORDER BY votes DESC, n.id\`, [y])
+        WHERE n.class_year = $1 ORDER BY votes DESC, n.id`, [y])
     ]);
     return { year: y, active: active.rows[0].c, pending: pending.rows[0].c,
       leader_nomination: leader.rows[0]?.nomination_id || null, nominations: nominations.rows };
@@ -239,8 +239,8 @@ app.delete('/api/admin/nominations/:id', adminAuth, asyncRoute(async (req, res) 
   await pool.query('DELETE FROM nomination WHERE id = $1', [Number(req.params.id)]); res.json({ ok: true });
 }));
 app.get('/api/admin/export.csv', adminAuth, asyncRoute(async (q, res) => {
-  const rows = (await pool.query(\`SELECT l.class_year, m.full_name, m.phone FROM leader l
-    JOIN nomination n ON n.id = l.nomination_id JOIN member m ON m.id = n.nominee_id ORDER BY l.class_year\`)).rows;
+  const rows = (await pool.query(`SELECT l.class_year, m.full_name, m.phone FROM leader l
+    JOIN nomination n ON n.id = l.nomination_id JOIN member m ON m.id = n.nominee_id ORDER BY l.class_year`)).rows;
   const esc = (v) => '"' + String(v).replace(/"/g, '""') + '"';
   res.type('text/csv').attachment('class-leaders.csv')
     .send(['class_year,full_name,phone', ...rows.map((r) => [r.class_year, esc(r.full_name), esc(r.phone)].join(','))].join('\n'));
