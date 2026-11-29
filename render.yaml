@@ -20,4 +20,4 @@ services:
       - key: ADMIN_PASSWORD
         sync: false
       - key: SESSION_SECRET
-        sync: false
+        generateValue: true
