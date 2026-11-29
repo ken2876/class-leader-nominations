@@ -7,6 +7,9 @@ const path = require('path');
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 if (!ADMIN_PASSWORD) { console.error('Set ADMIN_PASSWORD (see .env.example)'); process.exit(1); }
+if (process.env.NODE_ENV === 'production' && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32)) {
+  console.error('Set SESSION_SECRET to a random value of at least 32 characters in production'); process.exit(1);
+}
 const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const [Y1, Y2] = (process.env.CLASS_YEARS || '2008-2026').split('-').map(Number);
 
@@ -91,6 +94,7 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '10kb' }));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+app.get('/healthz', (q, r) => r.status(200).json({ ok: true }));
 app.get('/admin', (q, r) => r.sendFile(path.join(__dirname, 'public', 'admin.html')));
 
 const memberAuth = (req, res, next) => {
