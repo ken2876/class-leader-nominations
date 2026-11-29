@@ -1,23 +1,42 @@
-# Class Leader Nominations
+# Batanda Junior School Alumni — Class Leader Nominations
 
-Members register with their class year, nominate a classmate, and back one nominee. The admin approves members, confirms leaders and exports the results.
+A Node.js + SQLite application for class-year registration, nomination, voting, and admin confirmation.
 
-- **Member app:** `/` (register, log in, nominate, vote)
-- **Admin app:** `/admin` (approve members, confirm leaders, remove nominations, export CSV)
-- Class years default to 2008 to 2026 (set `CLASS_YEARS=2008-2026` to change).
+- **Member portal:** `/` — register, sign in, nominate a classmate, and cast or change one vote within the member's class year.
+- **Admin portal:** `/admin` — approve members, review nominations and votes, confirm a class leader, remove records, and export confirmed leaders as CSV.
+- **Health check:** `/healthz`.
+- Class years default to 2008–2026. Set `CLASS_YEARS=2008-2026` to change the range.
+
+## Election rules
+
+- Registrations remain pending until approved by an administrator.
+- Only approved members can nominate or vote, and only within their own class year.
+- A member has one active vote per class and can change or withdraw it.
+- The administrator confirms the class leader from the valid nominees. The system displays vote totals to support that decision; any tie or exception should be documented by the administrator before confirmation.
 
 ## Run locally
+
 ```bash
 npm install
-cp .env.example .env        # then edit the values
-export $(grep -v '^#' .env | xargs)
-npm start                   # http://localhost:3000  (admin: /admin)
+cp .env.example .env
+# Edit .env with a strong ADMIN_PASSWORD and SESSION_SECRET.
+npm start
 ```
 
-## Rules built in
-- Members can only nominate and vote inside their own class year, and only after the admin approves them.
-- One vote per member per class (tap another nominee to switch).
-- PINs are hashed with scrypt, sessions are signed HttpOnly cookies, and logins are rate limited.
+Open `http://localhost:3000` for members and `http://localhost:3000/admin` for administrators.
 
-## Deploy
-Any Node host works (Render, Railway, Fly.io). Set `ADMIN_PASSWORD`, `SESSION_SECRET` and `NODE_ENV=production`. SQLite lives in `data.db`, so keep it on a persistent disk.
+## Deploy on Render
+
+This repository includes a `render.yaml` Blueprint. In Render, create a new Blueprint and select this repository. Configure the two secret environment variables when prompted:
+
+- `ADMIN_PASSWORD`: a unique, strong administrator password.
+- `SESSION_SECRET`: a random secret of at least 32 characters.
+
+The Blueprint mounts a persistent disk at `/var/data` and stores SQLite at `/var/data/data.db`. Do not remove the disk or change `DB_FILE` to an ephemeral path: doing so can lose member registrations, nominations, and votes.
+
+## Important deployment notes
+
+- GitHub stores the source code and triggers deployments; GitHub Pages cannot run this Node.js API or host the SQLite database. Serve the member and admin pages from the Node.js service.
+- Keep the repository free of `.env`, `data.db`, backups, and real member data. Set secrets in the hosting provider's environment settings.
+- Back up the persistent database regularly and restrict access to the admin password.
+- This project has not been independently security-audited. Test the complete registration, approval, nomination, voting, leader-confirmation, and export workflow with test data before conducting a real election.
