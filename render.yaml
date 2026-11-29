@@ -2,21 +2,17 @@ services:
   - type: web
     name: batanda-class-leader-nominations
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /healthz
-    disk:
-      name: nominations-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DB_FILE
-        value: /var/data/data.db
       - key: CLASS_YEARS
         value: 2008-2026
+      - key: DATABASE_URL
+        sync: false
       - key: ADMIN_PASSWORD
         sync: false
       - key: SESSION_SECRET
