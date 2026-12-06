@@ -57,6 +57,34 @@ const limited = (req) => {
   return a.length > 15;
 };
 const err = (res, code, msg) => res.status(code).json({ error: msg });
+async function sendApprovalSms(member) {
+  const username = process.env.AT_USERNAME;
+  const apiKey = process.env.AT_API_KEY;
+  if (!username || !apiKey) return { sent: false, reason: 'SMS is not configured' };
+  const message = 'Hello ' + member.full_name + ', your registration for Batanda Junior School Alumni Class of ' +
+    member.class_year + ' has been approved. You can now log in and participate in nominations and voting.';
+  const body = new URLSearchParams({ username, to: member.phone, message });
+  if (process.env.AT_SENDER_ID) body.set('from', process.env.AT_SENDER_ID);
+  try {
+    const response = await fetch('https://api.africastalking.com/version1/messaging', {
+      method: 'POST',
+      headers: { apiKey, Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+      signal: AbortSignal.timeout(10000)
+    });
+    const data = await response.json().catch(() => ({}));
+    const recipient = data.SMSMessageData?.Recipients?.[0];
+    const statusCode = Number(recipient?.statusCode);
+    if (!response.ok || !recipient || ![100, 101, 102].includes(statusCode)) {
+      console.error('Approval SMS was not accepted:', data.SMSMessageData?.Message || response.status);
+      return { sent: false, reason: 'SMS provider did not accept the message' };
+    }
+    return { sent: true };
+  } catch (e) {
+    console.error('Approval SMS failed:', e.message);
+    return { sent: false, reason: 'SMS provider could not be reached' };
+  }
+}
 const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((e) => {
   console.error('Request failed:', e.message);
   if (!res.headersSent) err(res, 500, 'Something went wrong. Please try again.');
@@ -221,7 +249,13 @@ app.get('/api/admin/summary', adminAuth, asyncRoute(async (q, res) => {
 app.get('/api/admin/members', adminAuth, asyncRoute(async (q, res) =>
   res.json((await pool.query("SELECT id, full_name, phone, class_year, status, created_at FROM member ORDER BY CASE WHEN status = 'active' THEN 1 ELSE 0 END, class_year, full_name")).rows)));
 app.post('/api/admin/members/:id/approve', adminAuth, asyncRoute(async (req, res) => {
-  await pool.query("UPDATE member SET status = 'active' WHERE id = $1", [Number(req.params.id)]); res.json({ ok: true });
+  const result = await pool.query(
+    "UPDATE member SET status = 'active' WHERE id = $1 RETURNING full_name, phone, class_year",
+    [Number(req.params.id)]
+  );
+  if (!result.rowCount) return err(res, 404, 'Member not found');
+  const sms = await sendApprovalSms(result.rows[0]);
+  res.json({ ok: true, smsSent: sms.sent, smsMessage: sms.reason || 'SMS accepted by provider' });
 }));
 app.delete('/api/admin/members/:id', adminAuth, asyncRoute(async (req, res) => {
   await pool.query('DELETE FROM member WHERE id = $1', [Number(req.params.id)]); res.json({ ok: true });
